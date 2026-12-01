@@ -241,6 +241,8 @@
   .buzz.sad{animation:buzzShake .5s ease}
   @keyframes buzzShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-7px) rotate(-3deg)}40%,80%{transform:translateX(7px) rotate(3deg)}}
   .buzz.cheer .buzz-body{fill:#FFC64D}
+  .buzz.talking{animation:buzzTalkBob .32s ease-in-out infinite}
+  @keyframes buzzTalkBob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-4px) rotate(1deg) scale(1.02)}}
 
   .mic{
     cursor:pointer;border:none;width:110px;height:122px;margin-bottom:4px;
@@ -2019,6 +2021,19 @@ function flashNoSpeech(){
   const h = document.getElementById('micHint');
   h.innerHTML = "Your browser blocked audio. Try the <b>Study list</b> to see spellings, or open this in Chrome/Safari.";
 }
+// Buzz's own voice: higher pitch, a little peppier. Strips emoji before speaking.
+function buzzSpeak(text){
+  if(!synth || !soundOn) return;
+  const clean = text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{FE0F}\u{2000}-\u{206F}]/gu,"").replace(/\s+/g," ").trim();
+  if(!clean) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(clean);
+  u.rate = 1.05; u.pitch = 1.6; if(voice) u.voice = voice;
+  const el = document.getElementById('buzz');
+  u.onstart = ()=> el && el.classList.add('talking');
+  u.onend = ()=> el && el.classList.remove('talking');
+  try{ synth.speak(u); }catch(e){}
+}
 
 /* ----------------- FUN SOUND EFFECTS (Web Audio, no files) ----------------- */
 let soundOn = true;
@@ -2075,15 +2090,17 @@ const BUZZ_SAYS=["Bzzz! You've got this! 🐝","I believe in you!","Let's spell 
 let buzzBubbleTimer=null, buzzSayIdx=-1;
 function buzzTalk(){
   buzzReact('happy');
-  sfx('buzz');
   buzzSayIdx=(buzzSayIdx+1)%BUZZ_SAYS.length;
+  const phrase=BUZZ_SAYS[buzzSayIdx];
   const bub=document.getElementById("buzzBubble");
   if(bub){
-    bub.textContent=BUZZ_SAYS[buzzSayIdx];
+    bub.textContent=phrase;
     bub.classList.add("show");
     clearTimeout(buzzBubbleTimer);
-    buzzBubbleTimer=setTimeout(()=>bub.classList.remove("show"), 1900);
+    buzzBubbleTimer=setTimeout(()=>bub.classList.remove("show"), 2600);
   }
+  sfx('buzz');                       // quick buzz, then he talks
+  setTimeout(()=>buzzSpeak(phrase), 180);
 }
 
 /* ----------------- SPEECH RECOGNITION (spell aloud) ----------------- */
