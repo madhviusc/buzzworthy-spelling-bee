@@ -2811,6 +2811,12 @@ updateStats();
 setMode("adventure");   // open on the journey map
 // Unlock Web Audio on the first tap anywhere (iOS/Safari requirement)
 document.addEventListener("pointerdown", ()=>{ const c=AC(); if(c && c.state==="suspended") c.resume(); }, {once:true});
+// Ask the browser to keep saved stars & progress (stops eviction on installed apps)
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+// Belt-and-suspenders: also flush saves when the app is backgrounded/closed
+function flushSaves(){ try{ saveSaved(); saveProgress(); }catch(e){} }
+window.addEventListener("pagehide", flushSaves);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") flushSaves(); });
 </script>
 </body>
 </html>
