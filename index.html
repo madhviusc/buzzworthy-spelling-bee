@@ -2028,7 +2028,7 @@ function buzzSpeak(text){
   if(!clean) return;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(clean);
-  u.rate = 1.05; u.pitch = 1.6; if(voice) u.voice = voice;
+  u.rate = 1.0; u.pitch = 1.15; if(voice) u.voice = voice;
   const el = document.getElementById('buzz');
   u.onstart = ()=> el && el.classList.add('talking');
   u.onend = ()=> el && el.classList.remove('talking');
