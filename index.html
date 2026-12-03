@@ -2006,7 +2006,20 @@ function pickVoice(){
   voice = vs.find(v=>/en[-_]US/i.test(v.lang) && /female|samantha|zira|google us/i.test(v.name))
        || vs.find(v=>/^en/i.test(v.lang)) || vs[0] || null;
 }
-if(synth){ pickVoice(); synth.onvoiceschanged = pickVoice; }
+// Buzz's own voice: prefer a genuinely young / cartoony voice if the device has one,
+// so he sounds kid-like WITHOUT a squeaky high pitch.
+let buzzVoice = null;
+function pickBuzzVoice(){
+  if(!synth) return;
+  const vs = synth.getVoices();
+  const en = v => /^en/i.test(v.lang);
+  const kid = /junior|kid|child|boy|girl/i;                      // true child voices (e.g. Apple "Junior")
+  const toon = /bubbles|boing|bells|trinoids|good news|flo|rocko|superstar|organ|cellos/i; // novelty/cartoon
+  buzzVoice = vs.find(v=>en(v)&&kid.test(v.name))
+           || vs.find(v=>en(v)&&toon.test(v.name))
+           || null;        // null -> fall back to the normal voice with a light pitch bump
+}
+if(synth){ pickVoice(); pickBuzzVoice(); synth.onvoiceschanged = ()=>{ pickVoice(); pickBuzzVoice(); }; }
 function say(text, rate=0.9){
   if(!synth){ flashNoSpeech(); return; }
   synth.cancel();
@@ -2028,7 +2041,13 @@ function buzzSpeak(text){
   if(!clean) return;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(clean);
-  u.rate = 1.0; u.pitch = 1.15; if(voice) u.voice = voice;
+  if(buzzVoice){
+    // a real young/cartoon voice — keep pitch near natural so it isn't squeaky
+    u.voice = buzzVoice; u.pitch = 1.05; u.rate = 0.98;
+  } else if(voice){
+    // no character voice available — gentle, bouncy compromise (not chipmunk)
+    u.voice = voice; u.pitch = 1.22; u.rate = 0.94;
+  }
   const el = document.getElementById('buzz');
   u.onstart = ()=> el && el.classList.add('talking');
   u.onend = ()=> el && el.classList.remove('talking');
