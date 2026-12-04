@@ -2669,15 +2669,16 @@ $("#kbToggle").onclick=()=>{
 $("#spellInput").addEventListener("keydown", e=>{ if(e.key==="Enter") check(); });
 // Spacebar advances to the next word on the result screen — but never while
 // typing a spelling (a space is a real letter in words like "lo mein").
-document.addEventListener("keydown", e=>{
-  if(e.defaultPrevented) return;
-  if(e.key!==" " && e.code!=="Space") return;
-  if(!answered) return;                       // only after a word is answered
+// Capture phase so we stop the page from scrolling before the browser does.
+window.addEventListener("keydown", e=>{
+  if(e.key!==" " && e.code!=="Space" && e.keyCode!==32) return;
+  if(!answered) return;                        // only when a word result is showing
   const ae=document.activeElement;
-  if(ae && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")) return;
+  // bail only if the user is really typing in a visible, enabled text field
+  if(ae && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA") && !ae.disabled && ae.offsetParent!==null) return;
   const nb=document.getElementById("nextBtn"); // present only on a per-word result
-  if(nb){ e.preventDefault(); sfx('tap'); nb.click(); }
-});
+  if(nb){ e.preventDefault(); e.stopPropagation(); sfx('tap'); nb.click(); }
+}, true);
 $("#micBtn").onclick=()=>{ if(!answered){ if(listening) stopListening(false); say(curWord().word,0.9); } };
 
 function diffWord(guess, answer){
