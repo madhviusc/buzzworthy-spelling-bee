@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
-<title>Buzzworthy — Spelling Bee</title>
+<title>atharv's spelling bee</title>
 <!-- Add-to-Home-Screen / iPad app support -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2003,8 +2003,20 @@ let voice = null;
 function pickVoice(){
   if(!synth) return;
   const vs = synth.getVoices();
-  voice = vs.find(v=>/en[-_]US/i.test(v.lang) && /female|samantha|zira|google us/i.test(v.name))
-       || vs.find(v=>/^en/i.test(v.lang)) || vs[0] || null;
+  const en = v => /^en/i.test(v.lang);
+  const us = v => /en[-_]US/i.test(v.lang);
+  // Prefer clear, high-quality voices for pronouncing the word, newest/best first.
+  const premium = /(natural|enhanced|premium|neural|siri)/i;     // Apple/MS high-quality variants
+  const good = /(samantha|allison|ava|evan|joelle|nicky|aria|jenny|michelle|google us english|zira|guy)/i;
+  const novelty = /(bubbles|boing|bells|trinoids|good news|bad news|jester|organ|cellos|zarvox|whisper|junior|albert|bahh|deranged|hysterical|wobble|superstar)/i;
+  const ok = v => en(v) && !novelty.test(v.name);
+  voice = vs.find(v=>us(v)&&premium.test(v.name)&&!novelty.test(v.name))
+       || vs.find(v=>ok(v)&&premium.test(v.name))
+       || vs.find(v=>us(v)&&good.test(v.name))
+       || vs.find(v=>ok(v)&&good.test(v.name))
+       || vs.find(v=>us(v))
+       || vs.find(ok)
+       || vs.find(en) || vs[0] || null;
 }
 // Buzz's own voice: prefer a genuinely young / cartoony voice if the device has one,
 // so he sounds kid-like WITHOUT a squeaky high pitch.
@@ -2029,6 +2041,26 @@ function say(text, rate=0.9){
   u.onstart = ()=> mic && mic.classList.add('speaking');
   u.onend = ()=> mic && mic.classList.remove('speaking');
   synth.speak(u);
+}
+// Clear pronouncer for the spelling word: slower, crisp voice, and (on first
+// presentation) says it twice like a real bee pronouncer so kids catch it.
+function sayWord(word, repeat=true){
+  if(!synth){ flashNoSpeech(); return; }
+  synth.cancel();
+  const mic = document.getElementById('micBtn');
+  const mk = ()=>{ const u=new SpeechSynthesisUtterance(word); u.rate=0.72; u.pitch=1; if(voice)u.voice=voice; return u; };
+  if(mic) mic.classList.add('speaking');
+  const stop = ()=> mic && mic.classList.remove('speaking');
+  const u1 = mk();
+  if(repeat){
+    const u2 = mk(); u2.onend = stop;
+    synth.speak(u1); synth.speak(u2);          // queued back-to-back
+  } else {
+    u1.onend = stop; synth.speak(u1);
+  }
+  // safety: never leave the hive pulsing if onend doesn't fire on this device
+  clearTimeout(sayWord._t);
+  sayWord._t = setTimeout(stop, word.length*420 + (repeat?3500:1800));
 }
 function flashNoSpeech(){
   const h = document.getElementById('micHint');
@@ -2498,7 +2530,7 @@ function loadWord(){
     : "Hear the word, then <b>spell it aloud</b>. First-try correct earns a point.";
   if(kbMode) setTimeout(()=>inp.focus(),50);
   // auto-pronounce the word to spell
-  setTimeout(()=>say(curWord().word, 0.9), 220);
+  setTimeout(()=>sayWord(curWord().word), 220);
 }
 function resetHeard(){
   const h=$("#heard");
@@ -2511,7 +2543,7 @@ $("#helps").addEventListener("click", e=>{
   const b=e.target.closest(".help"); if(!b||answered) return;
   const w=curWord(); const box=$("#revealBox"); const t=b.dataset.help;
   if(t==="slow"){ say(spellSlow(w.word), 0.72); return; }
-  if(t==="repeat"){ say(w.word, 0.9); return; }
+  if(t==="repeat"){ sayWord(w.word, false); return; }
   if(t==="def"){
     if(box.querySelector('[data-r="def"]')) { if(w.def) say(w.def,0.95); return; }
     const div=document.createElement("div"); div.dataset.r="def";
@@ -2601,7 +2633,7 @@ function renderResult({ok, userSpelled, w, vClass, vText, gaveUp}){
   const altNote = w.alt ? `<div class="altnote">Also accepted: <b>${w.alt}</b></div>` : "";
   const newNote = w.isNew ? ` <span class="newbadge">NEW 2027</span>` : "";
   // speak the correct word when wrong or given up, so they hear + see it
-  if(!ok) say(w.word, 0.85);
+  if(!ok) sayWord(w.word, false);
   r.innerHTML = `
     <div class="verdict ${vClass}">
       <span class="badge">${gaveUp?'💡':(ok?'✓':'✕')}</span>${vText}
@@ -2690,7 +2722,7 @@ window.addEventListener("keydown", e=>{
   const nb=document.getElementById("nextBtn"); // present only on a per-word result
   if(nb){ e.preventDefault(); e.stopPropagation(); sfx('tap'); nb.click(); }
 }, true);
-$("#micBtn").onclick=()=>{ if(!answered){ if(listening) stopListening(false); say(curWord().word,0.9); } };
+$("#micBtn").onclick=()=>{ if(!answered){ if(listening) stopListening(false); sayWord(curWord().word, false); } };
 
 function diffWord(guess, answer){
   const g = normCmp(guess);   // bare a-z of what the user spelled
@@ -2782,7 +2814,7 @@ function studyWordCard(w){
     </div>
     ${meta?`<div class="pos">${meta}</div>`:""}
     ${body}`;
-  c.querySelector(".saybtn").onclick=()=>say(w.word,0.85);
+  c.querySelector(".saybtn").onclick=()=>sayWord(w.word, false);
   const star=c.querySelector(".starbtn");
   star.onclick=()=>{
     const on=toggleSaved(w);
